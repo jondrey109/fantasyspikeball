@@ -188,6 +188,10 @@ details.act>:not(summary){margin:8px 14px 12px}
 .dt tr.mvp td{background:#fff6c2}
 .topline{display:block;font-size:.74rem;color:var(--muted);margin-top:1px}
 .topline b{color:var(--ink)}
+.ver{display:inline-block;margin-top:5px;font:.62rem var(--display);letter-spacing:.06em;color:var(--ink);background:var(--ball);border-radius:5px;padding:1px 6px}
+.lgsw{display:flex;flex-direction:column;gap:3px;padding:0 6px 8px;color:var(--gray);font-size:.64rem;text-transform:uppercase;letter-spacing:.12em}
+.lgsw select{background:#1d1d1d;color:#e8e8e4;border:1px solid #3a3a3a;border-radius:8px;font-size:.8rem;padding:5px 6px;text-transform:none;letter-spacing:0}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;cursor:pointer}
 @media (max-width:900px){
  .side{position:fixed;left:0;top:0;transform:translateX(-105%);transition:transform .2s;box-shadow:8px 0 30px rgba(0,0,0,.5)}
  .side.open{transform:none}
@@ -225,7 +229,7 @@ const CFG = { DB_URL: "https://fantasyspikeballsshs-default-rtdb.firebaseio.com"
 /* SINGLE-LEAGUE MODE: set code to e.g. "HSSPIKE" and everyone lands in that one league. "" = multi-league. */
 const FIXED_LEAGUE = { code: "", name: "My School League" };
 const SITE_TITLE = "Fantasy Spikeball";
-const APP_VERSION = "v1.9";
+const APP_VERSION = "v1.9.1";
 const POOL = "_POOL"; // reserved database key for the universal player pool
 const DEFAULT_THEME = { bg: "#262626", net: "#3b3b3b", ink: "#111111", paper: "#f3f3ef", ball: "#ffd600", gray: "#8d8d8d" };
 /* SHA-256 of the admin password. To change it run  app.sha256("new password")  in the console and paste the result. */
@@ -256,6 +260,8 @@ function core() {
   };
 }
 const RELEASE = [
+  { id: "cl91", version: "v1.9.1", date: "Dec 17, 2026", title: "Old Game Stats Fixed, League Switcher, Edit Games",
+    notes: "• Games saved before v1.8 now carry their own stats, so Recent games, Last 3, Activity box scores and stat corrections all show real numbers.\n• Switch leagues from the sidebar; this device remembers the leagues you joined (nobody else can see the list).\n• Admins can edit a game's stats and score right from Activity.\n• Clicking a game in My Team opens its full box score." },
   { id: "cl9", version: "v1.9", date: "Dec 17, 2026", title: "Spiker & Maestro, Optimize Lineup, Leaders",
     notes: "• Striker is now Spiker and Specialist is now Maestro (positions and playstyles).\n• Fixed My Team and other pages not updating with new games after using a dropdown.\n• My Team: average points per slot, Optimize lineup button, streak, PF/PA, season or all-time stats, and a recent games table with full stat columns.\n• Top scorer shown for every 2v2 game and matchup.\n• Home: season leaders and win/loss streaks in standings.\n• Trades show each player's average; red dots for challenges and trade offers waiting on you." },
   { id: "cl8", version: "v1.8", date: "Dec 17, 2026", title: "Per-Game Stat Sheet, Lineup Locks & Team History",
@@ -494,6 +500,38 @@ function flushLegacy() {
   const data = legacyQueue.splice(0);
   mutU(u => { data.forEach(x => mergeLegacy(u, x)); });
 }
+// Leagues this device has joined (stored only in this browser, never shared)
+const myLeagues = () => { try { return JSON.parse(localStorage.getItem("fsb-recent") || "[]").filter(r => r && r.code); } catch (e) { return []; } };
+function rememberLeague(c, name) {
+  try { const list = myLeagues().filter(r => r.code !== c); list.unshift({ code: c, name: name }); localStorage.setItem("fsb-recent", JSON.stringify(list.slice(0, 10))); } catch (e) { /* storage blocked */ }
+}
+const forgetLeague = c => { try { localStorage.setItem("fsb-recent", JSON.stringify(myLeagues().filter(r => r.code !== c))); } catch (e) { /* storage blocked */ } };
+// Games saved before v1.8 kept their stats as separate taps. Move each player's taps onto the game they belong to
+// (taps after that player's previous old game, up to this game's save time), and drop the old Game-win taps.
+function migrateLegacyGames() {
+  if (!U.irlGames.some(g => !g.stats)) return;
+  mutU(u => {
+    const games = u.irlGames.filter(g => !g.stats).sort((a, b) => a.ts - b.ts);
+    if (!games.length) return;
+    const used = new Set(), lastTs = {};
+    games.forEach(g => {
+      const stats = {};
+      [...g.a, ...g.b].forEach(p => {
+        stats[p] = {};
+        const from = p in lastTs ? lastTs[p] : -Infinity;
+        u.events.forEach((e, i) => {
+          if (used.has(i) || e[1] !== p || e[0] > g.ts || e[0] <= from) return;
+          if (e[2] === "gameWins") { if (e[0] === g.ts) used.add(i); return; }
+          stats[p][e[2]] = Math.max(0, (stats[p][e[2]] || 0) + (+e[3] || 0));
+          used.add(i);
+        });
+        lastTs[p] = g.ts;
+      });
+      g.stats = stats; g.corr = g.corr || []; g.migrated = true;
+    });
+    u.events = u.events.filter((e, i) => !used.has(i));
+  });
+}
 function seedSamples() { if (!U.players.length) { const sp = samplePlayers(); mutU(u => { if (!u.players.length) u.players.push(...clone(sp)); }); } }
 // League documents keep players/events/irlGames OUT (they live in the pool). These accessors read from U.
 function attach(l) {
@@ -564,9 +602,10 @@ async function openLeague(c) {
   if (!l) { toast("No league with that code"); return false; }
   if (db && code) ref(code).off();
   code = c; L = l; fix(L); settle(L); me = loadMe();
-  location.hash = c; localStorage.setItem("fsb-last", c);
+  location.hash = c; localStorage.setItem("fsb-last", c); rememberLeague(c, L.name);
   if (db) ref(c).on("value", s => { const v = s.val(); if (v && !pending) { L = JSON.parse(v.json); fix(L); liveRender(); } });
   flushLegacy();
+  migrateLegacyGames();
   if (U.players.some(p => p.playstyle === "Striker" || p.playstyle === "Specialist")) mutU(u => { u.players.forEach(p => { if (p.playstyle === "Striker") p.playstyle = "Spiker"; else if (p.playstyle === "Specialist") p.playstyle = "Maestro"; }); });
   render();
   if (db && L.followGlobal !== false) syncGlobal();
@@ -612,6 +651,7 @@ function getFullHtmlSource() {
    Fantasy matchups only count games saved inside the matchup window. */
 const gameHas = (g, pid) => g.a.includes(pid) || g.b.includes(pid);
 const gameWon = (g, pid) => (g.a.includes(pid) ? g.sa > g.sb : g.sb > g.sa);
+const myScore = (g, pid) => (g.a.includes(pid) ? `${g.sa}–${g.sb}` : `${g.sb}–${g.sa}`); // player's own score first
 // One player's stat line for one saved game (includes Game wins and a games-played counter "_gp").
 function gameLine(g, pid) {
   const o = {};
@@ -888,7 +928,7 @@ function activityFeed(n) {
     if (g) {
       const A = g.a.map(pname).map(esc).join(" &amp; "), B = g.b.map(pname).map(esc).join(" &amp; ");
       const mvp = gameMVP(g);
-      return `<details class="act"><summary>${ic("ball")}<span><b>IRL 2v2:</b> ${g.sa > g.sb ? "<b>" + A + "</b>" : A} ${g.sa}–${g.sb} ${g.sb > g.sa ? "<b>" + B + "</b>" : B}<span class="topline">Top: <b>${esc(pname(mvp))}</b> ${fmt(gamePts(g, mvp))} FP${statLine(gameLine(g, mvp)) ? " · " + statLine(gameLine(g, mvp)) : ""}${g.notes ? ` · ${esc(g.notes)}` : ""}</span></span><span class="muted xs">${when(ts)}</span></summary>${boxScore(g, false)}${gameSummary(g)}</details>`;
+      return `<details class="act" data-game="${g.id}"${openGame === g.id ? " open" : ""}><summary>${ic("ball")}<span><b>IRL 2v2:</b> ${g.sa > g.sb ? "<b>" + A + "</b>" : A} ${g.sa}–${g.sb} ${g.sb > g.sa ? "<b>" + B + "</b>" : B}<span class="topline">Top: <b>${esc(pname(mvp))}</b> ${fmt(gamePts(g, mvp))} FP${statLine(gameLine(g, mvp)) ? " · " + statLine(gameLine(g, mvp)) : ""}${g.notes ? ` · ${esc(g.notes)}` : ""}</span></span><span class="muted xs">${when(ts)}</span></summary>${boxScore(g, unlocked)}${unlocked ? `<div class="bar mid" style="margin-top:6px"><label>Side A score<input class="cin" type="number" min="0" value="${g.sa}" data-corr="${g.id}" data-key="sa"></label><label>Side B score<input class="cin" type="number" min="0" value="${g.sb}" data-corr="${g.id}" data-key="sb"></label><span class="muted xs">Admin: change any number to correct it. Corrections are logged.</span></div>` : ""}${gameSummary(g)}</details>`;
     }
     const m = x.mid && L.matches.find(z => z.id === x.mid);
     const icon = x.kind === "set" ? "gear" : x.kind === "fix" ? "wrench" : x.tid ? "trophy" : m ? "matchup" : "flag";
@@ -972,7 +1012,7 @@ myteam() {
  <div class="card tight" style="margin-top:10px"><div class="scroll"><table class="dt"><tr><th>Player</th><th class="n" title="Games played">GP</th><th class="n" title="Fantasy points (no position bonus)">FP</th><th class="n" title="Fantasy points per game">Avg</th>${ks.map(f => `<th class="n" title="${esc(f.label)}">${esc(abbr(f))}</th>`).join("")}${L.ratios.map(x => `<th class="n">${esc(x.label)}</th>`).join("")}<th title="Fantasy points in the last 3 games, newest first">Last 3</th></tr>
  ${t.slots.map((pid, i) => { if (!pid) return ""; const s = evSum(L, pid, from, Infinity), gp = s._gp || 0, fp = raw(L, s); return `<tr><td><button class="plink" data-pl="${pid}"><span><b>${esc(pname(pid))}</b><small>${esc(slotName(i))}</small></span></button></td><td class="n">${gp}</td><td class="n pts">${fmt(fp)}</td><td class="n">${gp ? fmt(fp / gp) : "–"}</td>${ks.map(f => `<td class="n">${s[f.key] || 0}</td>`).join("")}${L.ratios.map(x => `<td class="n">${pct(s, x)}</td>`).join("")}<td>${recentGames(pid, 3).map(g => `<span class="chip2" title="${when(g.ts)}">${fmt(gamePts(g, pid))}</span>`).join("") || `<span class="muted xs">no games</span>`}</td></tr>`; }).join("")}</table></div></div>
  <h2>Recent games</h2><div class="card tight">${games.length ? `<div class="scroll"><table class="dt"><tr><th>Date</th><th>Player</th><th>Result</th><th class="n" title="Fantasy points (no position bonus)">FP</th>${tr.map(f => `<th class="n" title="${esc(f.label)}">${esc(abbr(f))}</th>`).join("")}</tr>
- ${games.map(g => roster.filter(p => gameHas(g, p)).map(p => { const s = gameLine(g, p); return `<tr><td class="xs">${when(g.ts)}</td><td><b>${esc(pname(p))}</b>${gameMVP(g) === p ? ` <span class="tag" title="Top scorer in this game">Top</span>` : ""}</td><td>${gameWon(g, p) ? `<span class="res res-W sm">W</span>` : `<span class="res res-L sm">L</span>`} ${g.sa}–${g.sb}</td><td class="n pts">${fmt(gamePts(g, p))}</td>${tr.map(f => `<td class="n">${s[f.key] || 0}</td>`).join("")}</tr>`; }).join("")).join("")}</table></div>` : `<div class="empty">None of your players have played a saved game yet.</div>`}</div>
+ ${games.map(g => roster.filter(p => gameHas(g, p)).map(p => { const s = gameLine(g, p); return `<tr><td class="xs"><button class="linkbtn" data-click="openGame" data-id="${g.id}" title="Open box score">${when(g.ts)}</button></td><td><b>${esc(pname(p))}</b>${gameMVP(g) === p ? ` <span class="tag" title="Top scorer in this game">Top</span>` : ""}</td><td>${gameWon(g, p) ? `<span class="res res-W sm">W</span>` : `<span class="res res-L sm">L</span>`} ${myScore(g, p)}</td><td class="n pts">${fmt(gamePts(g, p))}</td>${tr.map(f => `<td class="n">${s[f.key] || 0}</td>`).join("")}</tr>`; }).join("")).join("")}</table></div>` : `<div class="empty">None of your players have played a saved game yet.</div>`}</div>
  <h2>Matchup history</h2><div class="card feed">${hist.length ? hist.map(m => { const h = m.home === t.id, f = h ? m.hs : m.as, a = h ? m.as : m.hs, res = f > a ? "W" : f < a ? "L" : "T";
    return `<details class="act"><summary><span class="res res-${res}">${res}</span><span><b>${fmt(f)}–${fmt(a)}</b> vs ${esc(nm(L, h ? m.away : m.home))}${m.type === "tourney" ? ` <span class="pill">Tournament</span>` : ""}</span><span class="muted xs">${when(m.startsAt)} – ${when(m.endsAt)}</span></summary>${matchBreakdown(m)}</details>`; }).join("") : `<div class="empty">No finished matchups yet.</div>`}</div>`;
 },
@@ -1231,7 +1271,7 @@ function playerDetail(pid) {
  <p style="margin:10px 0">${p.bio ? esc(p.bio) : `<span class="muted">No bio yet.</span>`}</p>
  <div class="scroll"><table class="dt"><tr><th></th><th class="n">GP</th><th class="n">W-L</th><th class="n">FP</th>${tr.map(f => `<th class="n" title="${esc(f.label)}">${esc(abbr(f))}</th>`).join("")}${L.ratios.map(x => `<th class="n">${esc(x.label)}</th>`).join("")}</tr>
  ${line(esc((L.seasons.find(s => s.id === L.seasonId) || L.seasons[0]).name), st, r)}${line("All time", all, ra)}</table></div>
- <h3 style="margin-top:12px">Recent games</h3>${recent.length ? `<div class="scroll"><table class="dt"><tr><th>Date</th><th>Result</th><th>Partner</th><th class="n" title="Fantasy points">FP</th>${tr.map(f => `<th class="n" title="${esc(f.label)}">${esc(abbr(f))}</th>`).join("")}</tr>${recent.map(g => { const mate = (g.a.includes(pid) ? g.a : g.b).find(x => x !== pid), s = gameLine(g, pid); return `<tr><td class="xs">${when(g.ts)}</td><td>${gameWon(g, pid) ? "W" : "L"} ${g.sa}–${g.sb}${gameMVP(g) === pid ? ` <span class="tag">Top</span>` : ""}</td><td>${esc(pname(mate))}</td><td class="n pts">${fmt(gamePts(g, pid))}</td>${tr.map(f => `<td class="n">${s[f.key] || 0}</td>`).join("")}</tr>`; }).join("")}</table></div>` : `<p class="muted">No saved games yet.</p>`}
+ <h3 style="margin-top:12px">Recent games</h3>${recent.length ? `<div class="scroll"><table class="dt"><tr><th>Date</th><th>Result</th><th>Partner</th><th class="n" title="Fantasy points">FP</th>${tr.map(f => `<th class="n" title="${esc(f.label)}">${esc(abbr(f))}</th>`).join("")}</tr>${recent.map(g => { const mate = (g.a.includes(pid) ? g.a : g.b).find(x => x !== pid), s = gameLine(g, pid); return `<tr><td class="xs">${when(g.ts)}</td><td>${gameWon(g, pid) ? "W" : "L"} ${myScore(g, pid)}${gameMVP(g) === pid ? ` <span class="tag">Top</span>` : ""}</td><td>${esc(pname(mate))}</td><td class="n pts">${fmt(gamePts(g, pid))}</td>${tr.map(f => `<td class="n">${s[f.key] || 0}</td>`).join("")}</tr>`; }).join("")}</table></div>` : `<p class="muted">No saved games yet.</p>`}
  ${unlocked ? `<div class="bar" style="margin-top:10px"><label>Name${field(`players.${idx}.name`, p.name)}</label><label>Grade${field(`players.${idx}.grade`, p.grade, "s", 'style="width:60px"')}</label><label>Number${field(`players.${idx}.number`, p.number || "", "s", 'style="width:60px"')}</label>
  <label>Playstyle${field(`players.${idx}.playstyle`, p.playstyle || "", "s", 'list="styles"')}</label></div>
  <label style="margin-top:8px">Bio<textarea style="height:80px;font-family:var(--body);font-size:.88rem" data-path="players.${idx}.bio" placeholder="Short scouting report…">${esc(p.bio || "")}</textarea></label>
@@ -1333,6 +1373,7 @@ const clicks = {
   closeSide() { sideOpen = false; render(); },
   signOut() { signOut(); toast("Signed out"); render(); },
   closePlayer() { viewPid = ""; render(); },
+  openGame(el) { openGame = el.dataset.id; irlScope = "all"; tab = "irl"; localStorage.setItem("fsb-tab", tab); render(); const d = document.querySelector(`details[data-game="${openGame}"]`); if (d && d.scrollIntoView) d.scrollIntoView({ block: "center" }); },
   optimize() {
     const t = team(me);
     if (!t || !canAct(t.id)) return;
@@ -1542,6 +1583,7 @@ const clicks = {
   applyFullHtml() { const t = ($("fullHtmlBox") || {}).value || getFullHtmlSource(); document.open(); document.write(t); document.close(); },
   exportJson() { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({ league: L, universal: U }, null, 2)], { type: "application/json" })); a.download = "spikeball-backup-" + code + ".json"; a.click(); },
   leave() { if (db && code) ref(code).off(); localStorage.removeItem("fsb-last"); L = null; code = ""; me = ""; location.hash = ""; sideOpen = false; render(); },
+  forget(el) { forgetLeague(el.dataset.codeX); render(); },
   async wipe() {
     const v = await askPrompt("Type the league code to delete it for everyone: " + code);
     if (v !== code) return;
@@ -1556,6 +1598,7 @@ const changes = {
   irlScope(el) { irlScope = el.value; render(); },
   irlCols(el) { irlCols = el.value; render(); },
   myScope(el) { myScope = el.value; render(); },
+  switchLeague(el) { const v = el.value; if (v === "__new") clicks.leave(); else if (v && v !== code) openLeague(v); },
   draftView(el) { draftView = el.value; render(); },
   admin(el) { admin = el.checked && unlocked; localStorage.setItem("fsb-admin", admin ? "1" : "0"); render(); },
   swap(el) {
@@ -1620,7 +1663,9 @@ const NAV = [
 const EDIT_NAV = [["stats", "timer", "Live game"], ["setup", "wrench", "Dev tools"]];
 
 function landingHtml() {
-  return `<div class="landing-logo">${logo(88)}<h1>Fantasy Spikeball</h1><p>Roundnet fantasy leagues for your school</p></div>
+  const mine = myLeagues();
+  return `<div class="landing-logo">${logo(88)}<h1>Fantasy Spikeball</h1><p>Roundnet fantasy leagues for your school</p><span class="ver">${APP_VERSION}</span></div>
+ ${mine.length ? `<div class="card"><h3>Your leagues</h3><p class="muted" style="margin-top:0">Leagues you joined on this device. Only you can see this list.</p>${mine.map(r => `<div class="bar mid" style="margin-bottom:6px"><button class="btn dk" data-code="${esc(r.code)}">${esc(r.name || r.code)} · ${esc(r.code)}</button><button class="btn del" data-click="forget" data-code-x="${esc(r.code)}" aria-label="Remove ${esc(r.name || r.code)} from this list">Remove</button></div>`).join("")}</div>` : ""}
  <div class="card"><h3>Join a league</h3><form data-submit="join"><label>League code<input name="code" id="joinCode" maxlength="8" style="text-transform:uppercase;width:130px" autocomplete="off" required></label><button class="btn">Join</button></form>
  <p class="muted">Leagues are private. Ask your commissioner for the code or invite link.</p></div>
  <div class="card"><h3>Start a league</h3><form data-submit="create"><label>League name<input name="name" required placeholder="Lincoln High Spikeball"></label><button class="btn">Create league</button></form></div>`;
@@ -1643,12 +1688,15 @@ function render() {
   const liveDot = { matchup: team(me) && myMatches().some(m => m.status === "active"), stats: !!U.live, challenges: !!me && L.matches.some(m => m.status === "pending" && m.away === me), market: !!me && L.trades.some(x => x.status === "pending" && x.to === me) };
   const item = ([k, icn, lb]) => `<button class="ni" data-tab="${k}" ${k === tab ? 'aria-current="page"' : ""}><span class="ic">${ic(icn)}</span>${lb}${liveDot[k] ? `<span class="dot" title="Live"></span>` : ""}</button>`;
   const t = team(me);
-  $("side").innerHTML = `<div class="brand">${logo(40)}<div><h1>${esc(L.name)}</h1><div class="sub">${esc(L.tagline || "")}</div></div></div>
+  if (!FIXED_LEAGUE.code) rememberLeague(code, L.name);
+  const lgs = myLeagues();
+  $("side").innerHTML = `<div class="brand">${logo(40)}<div><h1>${esc(L.name)}</h1><div class="sub">${esc(L.tagline || "")}</div><span class="ver" title="App version">${APP_VERSION}</span></div></div>
+ ${FIXED_LEAGUE.code ? "" : `<label class="lgsw"><span>League</span><select data-change="switchLeague" aria-label="Switch league">${opts(lgs.map(r => [r.code, (r.name || r.code) + " · " + r.code]), code)}<option value="__new">+ Join or create a league…</option></select></label>`}
  ${NAV.map(([g, items]) => `<div class="nl">${g}</div>${items.map(item).join("")}`).join("")}
  <div class="nl">Admin</div>${EDIT_NAV.map(([k, icn, lb]) => unlocked ? item([k, icn, lb]) : `<button class="ni" data-click="openEditTab" data-edittab="${k}"><span class="ic">${ic("lock")}</span>${lb}</button>`).join("")}
  <div class="sidefoot">${t ? `<div class="me">${av(t.id)}<div><b>${esc(t.name)}</b><small>${esc(t.owner)}</small></div></div><button class="fbtn" data-click="signOut">${ic("out")} Sign out of team</button>` : `<button class="fbtn" data-tab="myteam">${ic("user")} Sign in / create team</button>`}
  ${unlocked ? `<button class="fbtn" data-click="lockBtn">${ic("unlock")} Lock admin</button>` : `<button class="fbtn" data-click="unlockBtn">${ic("lock")} Admin login</button>`}
- ${FIXED_LEAGUE.code ? "" : `<button class="fbtn" data-click="leave">${ic("out")} Leave league</button>`}</div>`;
+ ${FIXED_LEAGUE.code ? "" : `<button class="fbtn" data-click="leave">${ic("out")} Switch / join league</button>`}</div>`;
   $("side").classList.toggle("open", sideOpen);
   $("scrim").classList.toggle("show", sideOpen);
   $("topbar").innerHTML = `<button class="hamb" data-click="toggleSide" aria-label="Menu">☰</button><div class="ptitle">${PAGE_TITLES[tab] || ""}</div><span class="grow"></span>
@@ -1663,6 +1711,8 @@ document.addEventListener("click", e => {
   if (p) { viewPid = p.dataset.pl; tab = "players"; sideOpen = false; localStorage.setItem("fsb-tab", tab); render(); window.scrollTo(0, 0); return; }
   const t = e.target.closest("[data-tab]");
   if (t) { tab = t.dataset.tab; sideOpen = false; localStorage.setItem("fsb-tab", tab); render(); window.scrollTo(0, 0); return; }
+  const cc = e.target.closest("[data-code]");
+  if (cc) { openLeague(cc.dataset.code); return; }
   const c = e.target.closest("[data-click]");
   if (!c) return;
   const name = c.dataset.click;
