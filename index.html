@@ -183,6 +183,11 @@ details.act>:not(summary){margin:8px 14px 12px}
 .cin{width:52px;padding:2px 4px;text-align:right;font-size:.8rem}
 .bm.clk{cursor:pointer}.bm.clk:hover{box-shadow:0 0 0 3px var(--ball)}
 .btn:disabled.sq{opacity:.3}
+.onbg{color:#c4c4bf}.onbg select{margin-top:2px}
+.res.sm{width:20px;height:20px;font-size:.62rem;display:inline-grid;vertical-align:middle;border-width:1.5px}
+.dt tr.mvp td{background:#fff6c2}
+.topline{display:block;font-size:.74rem;color:var(--muted);margin-top:1px}
+.topline b{color:var(--ink)}
 @media (max-width:900px){
  .side{position:fixed;left:0;top:0;transform:translateX(-105%);transition:transform .2s;box-shadow:8px 0 30px rgba(0,0,0,.5)}
  .side.open{transform:none}
@@ -220,13 +225,13 @@ const CFG = { DB_URL: "https://fantasyspikeballsshs-default-rtdb.firebaseio.com"
 /* SINGLE-LEAGUE MODE: set code to e.g. "HSSPIKE" and everyone lands in that one league. "" = multi-league. */
 const FIXED_LEAGUE = { code: "", name: "My School League" };
 const SITE_TITLE = "Fantasy Spikeball";
-const APP_VERSION = "v1.8";
+const APP_VERSION = "v1.9";
 const POOL = "_POOL"; // reserved database key for the universal player pool
 const DEFAULT_THEME = { bg: "#262626", net: "#3b3b3b", ink: "#111111", paper: "#f3f3ef", ball: "#ffd600", gray: "#8d8d8d" };
 /* SHA-256 of the admin password. To change it run  app.sha256("new password")  in the console and paste the result. */
 const ADMIN_HASH = "189100228f417c032765345845babbaadc0d17b70301747a037c6b159d74436c";
 const DUR = { "1d": ["1 day", 864e5], "3d": ["3 days", 2592e5], "1w": ["1 week", 6048e5], "2w": ["2 weeks", 12096e5] };
-const PLAYSTYLES = ["Striker", "Specialist", "Hybrid", "Setter", "Defender", "Server"];
+const PLAYSTYLES = ["Spiker", "Maestro", "Hybrid", "Setter", "Defender", "Server"];
 
 // Scoring defaults for NEW leagues. Every league edits its own copy in Dev tools.
 function core() {
@@ -243,14 +248,16 @@ function core() {
       { id: "r3", label: "Serve in %", num: "serveIn", den: "serveAtt" }
     ],
     positions: [ // the first slots on every team are starters, in this order
-      { key: "striker", label: "Striker", premium: { kills: 0.5 } },
-      { key: "specialist", label: "Specialist", premium: { saves: 0.5 } },
+      { key: "striker", label: "Spiker", premium: { kills: 0.5 } },
+      { key: "specialist", label: "Maestro", premium: { saves: 0.5 } },
       { key: "flex", label: "Flex", premium: {} }
     ],
     benchSize: 3 // bench players score 0
   };
 }
 const RELEASE = [
+  { id: "cl9", version: "v1.9", date: "Dec 17, 2026", title: "Spiker & Maestro, Optimize Lineup, Leaders",
+    notes: "• Striker is now Spiker and Specialist is now Maestro (positions and playstyles).\n• Fixed My Team and other pages not updating with new games after using a dropdown.\n• My Team: average points per slot, Optimize lineup button, streak, PF/PA, season or all-time stats, and a recent games table with full stat columns.\n• Top scorer shown for every 2v2 game and matchup.\n• Home: season leaders and win/loss streaks in standings.\n• Trades show each player's average; red dots for challenges and trade offers waiting on you." },
   { id: "cl8", version: "v1.8", date: "Dec 17, 2026", title: "Per-Game Stat Sheet, Lineup Locks & Team History",
     notes: "• Live stat sheet now tracks one IRL game at a time: starts at 0, saves into IRL Data, then resets.\n• Saved games can be fixed later with stat corrections (logged in Activity).\n• Matchups only count games saved after the challenge is accepted.\n• Fantasy-style lineup locks: a starter who already played is locked in; a player moved in later only scores future games.\n• My Team shows season stats, recent performances and matchup history with player breakdowns.\n• Activity shows settings changes, match breakdowns, IRL box scores with duo and individual records, and tournament results.\n• Draft history grid by round and team.\n• Cleaner Players and IRL Data tables, new themed icons." },
   { id: "cl7", version: "v1.7", date: "Dec 17, 2026", title: "Sidebar Layout, Team PINs & Universal Players",
@@ -372,7 +379,7 @@ let sideOpen = false, viewPid = "", pq = "", matchSel = "", tradeTo = "", livePi
 let pFilter = { style: "", avail: "all", sort: "pts" };
 let unlocked = localStorage.getItem("fsb-unlocked") === "1";
 let admin = localStorage.getItem("fsb-admin") === "1" && unlocked;
-let liveSetup = { a1: "", a2: "", b1: "", b2: "" }, irlCols = "key", openGame = "", draftView = "";
+let liveSetup = { a1: "", a2: "", b1: "", b2: "" }, irlCols = "key", openGame = "", draftView = "", myScope = "season", stale = false;
 let fullHtmlDraft = "", showSrc = false, showJson = false;
 const devOpen = new Set(["status"]);
 /* Anything here needs the admin password. Players can still play (their own team, challenges, trades, waivers). */
@@ -502,6 +509,7 @@ function fix(l) {
   const d = newLeague("");
   for (const k in d) if (l[k] === undefined) l[k] = d[k];
   l.clSeen = l.clSeen || [];
+  if (!l.v19names) { l.v19names = true; l.positions.forEach(p => { if (p.label === "Striker") p.label = "Spiker"; else if (p.label === "Specialist") p.label = "Maestro"; }); }
   l.stats.forEach(f => { if (!f.abbr && ABBR[f.key]) f.abbr = ABBR[f.key]; });
   if (!Array.isArray(l.draftHistory)) l.draftHistory = [];
   RELEASE.forEach(r => { if (!l.clSeen.includes(r.id)) { l.clSeen.push(r.id); if (!l.changelog.some(c => c.id === r.id)) l.changelog.unshift(r); } });
@@ -545,7 +553,9 @@ function mut(fn) {
     pending--; if (!pending) render();
   });
 }
-const editing = () => ["INPUT", "SELECT", "TEXTAREA"].includes((document.activeElement || {}).tagName) && $("view").contains(document.activeElement);
+// True only while someone is typing in a text box on the page (dropdowns and buttons never block live updates).
+const editing = () => { const a = document.activeElement || {}; return (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["checkbox", "radio", "color", "button", "submit", "range"].includes(a.type))) && $("view").contains(a); };
+const liveRender = () => { if (editing()) stale = true; else { stale = false; render(); } };
 async function openLeague(c) {
   c = String(c || "").trim().toUpperCase();
   if (!c || c[0] === "_") { toast("No league with that code"); return false; }
@@ -555,8 +565,9 @@ async function openLeague(c) {
   if (db && code) ref(code).off();
   code = c; L = l; fix(L); settle(L); me = loadMe();
   location.hash = c; localStorage.setItem("fsb-last", c);
-  if (db) ref(c).on("value", s => { const v = s.val(); if (v && !pending) { L = JSON.parse(v.json); fix(L); if (!editing()) render(); } });
+  if (db) ref(c).on("value", s => { const v = s.val(); if (v && !pending) { L = JSON.parse(v.json); fix(L); liveRender(); } });
   flushLegacy();
+  if (U.players.some(p => p.playstyle === "Striker" || p.playstyle === "Specialist")) mutU(u => { u.players.forEach(p => { if (p.playstyle === "Striker") p.playstyle = "Spiker"; else if (p.playstyle === "Specialist") p.playstyle = "Maestro"; }); });
   render();
   if (db && L.followGlobal !== false) syncGlobal();
   return true;
@@ -717,6 +728,46 @@ const abbr = f => f.abbr || f.label.split(/\s+/).map(w => w[0]).join("").toUpper
 const keyStats = () => L.stats.filter(f => f.pts !== 0 && f.track !== false);
 const recentGames = (pid, n) => U.irlGames.filter(g => gameHas(g, pid)).sort((a, b) => b.ts - a.ts).slice(0, n);
 const gamePts = (g, pid) => raw(L, gameLine(g, pid));
+// Top fantasy scorer in a saved 2v2 game
+const gameMVP = g => [...g.a, ...g.b].reduce((b, p) => (gamePts(g, p) > gamePts(g, b) ? p : b), g.a[0]);
+// Average fantasy points per game for a player in slot i (bench = no position bonus). Season first, all-time if no season games.
+function projSlot(pid, i) {
+  let s = evSum(L, pid, seasonStart(), Infinity);
+  if (!s._gp) s = evSum(L, pid, 0, Infinity);
+  const gp = s._gp || 0;
+  return gp ? (raw(L, s) + (i < L.positions.length ? prem(L, i, s) : 0)) / gp : 0;
+}
+// Best starting lineup by average points, keeping locked players where they are. Returns { slots, gain } or null.
+function bestLineup(t) {
+  const S = L.positions.length, lk = lockedFor(t.id), slots = t.slots, cache = {};
+  const fixed = new Set([...Array(S).keys()].filter(i => slots[i] && lk.has(slots[i])));
+  const pool = slots.filter((p, i) => p && !(i < S && fixed.has(i)));
+  const open = [...Array(S).keys()].filter(i => !fixed.has(i));
+  const val = (p, i) => (p ? (cache[p + ":" + i] ??= projSlot(p, i)) : 0);
+  const cur = open.reduce((s, i) => s + val(slots[i], i), 0);
+  let best = null, bv = -Infinity;
+  const go = (k, used, v, pick) => {
+    if (k === open.length) { if (v > bv + 1e-9) { bv = v; best = pick.slice(); } return; }
+    const i = open[k]; let any = false;
+    for (const p of pool) { if (used.has(p)) continue; any = true; used.add(p); pick.push(p); go(k + 1, used, v + val(p, i), pick); pick.pop(); used.delete(p); }
+    if (!any) { pick.push(""); go(k + 1, used, v, pick); pick.pop(); }
+  };
+  go(0, new Set(), 0, []);
+  if (!best) return null;
+  const ns = slots.slice(), rest = pool.filter(p => !best.includes(p));
+  open.forEach((i, k) => { ns[i] = best[k]; });
+  for (let j = S; j < ns.length; j++) ns[j] = rest.shift() || "";
+  return { slots: ns, gain: bv - cur };
+}
+// Current win/loss streak in regular challenges, e.g. "W3"
+function streak(tid) {
+  const ms = L.matches.filter(m => m.type === "challenge" && m.status === "final" && (m.home === tid || m.away === tid)).sort((a, b) => b.endsAt - a.endsAt);
+  const res = m => { const f = m.home === tid ? m.hs : m.as, a = m.home === tid ? m.as : m.hs; return f > a ? "W" : f < a ? "L" : "T"; };
+  if (!ms.length) return "";
+  const r0 = res(ms[0]); let n = 0;
+  for (const m of ms) { if (res(m) !== r0) break; n++; }
+  return r0 + n;
+}
 
 function irlPlayerRec(pid, from) {
   const r = { w: 0, l: 0, pf: 0, pa: 0, gp: 0 };
@@ -786,14 +837,17 @@ function matchCard(m) {
 // Per-player breakdown of a finished or live matchup (used by Matchup history and the activity log)
 function matchBreakdown(m) {
   const S = L.positions.length, to = m.status === "final" ? m.endsAt : Date.now() + 1, lh = lineup(m, "H"), la = lineup(m, "A");
-  const cell = (e, i) => { if (!e || !e.p) return `<td class="muted">—</td><td class="n">0</td>`; const w = entryWin(L, m, e, i, to); return `<td><b>${esc(pname(e.p))}</b><div class="muted xs">${statLine(w.st) || "did not play"}</div></td><td class="n pts">${fmt(w.pts)}</td>`; };
+  const all = [...lh.map((e, i) => [e, i]), ...la.map((e, i) => [e, i])].filter(([e]) => e && e.p).map(([e, i]) => ({ p: e.p, pts: entryWin(L, m, e, i, to).pts }));
+  const top = all.length ? all.reduce((b, x) => (x.pts > b.pts ? x : b)) : null;
+  const cell = (e, i) => { if (!e || !e.p) return `<td class="muted">—</td><td class="n">0</td>`; const w = entryWin(L, m, e, i, to); return `<td><b>${esc(pname(e.p))}</b>${top && top.p === e.p && top.pts > 0 ? ` <span class="tag" title="Top scorer in this matchup">Top</span>` : ""}<div class="muted xs">${statLine(w.st) || "did not play"}</div></td><td class="n pts">${fmt(w.pts)}</td>`; };
   return `<div class="scroll"><table class="dt"><tr><th>Slot</th><th>${esc(nm(L, m.home))}</th><th class="n">Pts</th><th>${esc(nm(L, m.away))}</th><th class="n">Pts</th></tr>
  ${Array.from({ length: S }, (_, i) => `<tr><td><span class="slot">${esc(slotName(i))}</span></td>${cell(lh[i], i)}${cell(la[i], i)}</tr>`).join("")}</table></div>`;
 }
 // Box score for one saved IRL game. When editable, admins can correct each number.
 function boxScore(g, editable) {
   const tr = L.stats.filter(f => f.track !== false && f.key !== "gameWins");
-  const row = (pid, side) => { const st = gameLine(g, pid); return `<tr><td><b>${esc(pname(pid))}</b> <span class="muted xs">${side}${gameWon(g, pid) ? " · W" : ""}</span></td>${tr.map(f => `<td class="n">${editable && g.stats ? `<input class="cin" type="number" min="0" value="${(g.stats[pid] || {})[f.key] || 0}" data-corr="${g.id}" data-pid="${pid}" data-key="${f.key}" aria-label="${esc(f.label)} for ${esc(pname(pid))}">` : (st[f.key] || 0)}</td>`).join("")}<td class="n pts">${fmt(gamePts(g, pid))}</td></tr>`; };
+  const mvp = gameMVP(g);
+  const row = (pid, side) => { const st = gameLine(g, pid); return `<tr${pid === mvp ? ' class="mvp"' : ""}><td><b>${esc(pname(pid))}</b>${pid === mvp ? ` <span class="tag" title="Top scorer in this game">Top</span>` : ""} <span class="muted xs">${side}${gameWon(g, pid) ? " · W" : ""}</span></td>${tr.map(f => `<td class="n">${editable && g.stats ? `<input class="cin" type="number" min="0" value="${(g.stats[pid] || {})[f.key] || 0}" data-corr="${g.id}" data-pid="${pid}" data-key="${f.key}" aria-label="${esc(f.label)} for ${esc(pname(pid))}">` : (st[f.key] || 0)}</td>`).join("")}<td class="n pts">${fmt(gamePts(g, pid))}</td></tr>`; };
   return `<div class="scroll"><table class="dt"><tr><th>Player</th>${tr.map(f => `<th class="n" title="${esc(f.label)}">${esc(abbr(f))}</th>`).join("")}<th class="n" title="Fantasy points (no position bonus)">FP</th></tr>
  ${g.a.map(p => row(p, "A")).join("")}${g.b.map(p => row(p, "B")).join("")}</table></div>`;
 }
@@ -833,13 +887,22 @@ function activityFeed(n) {
   return items.map(({ ts, x, g }) => {
     if (g) {
       const A = g.a.map(pname).map(esc).join(" &amp; "), B = g.b.map(pname).map(esc).join(" &amp; ");
-      return `<details class="act"><summary>${ic("ball")}<span><b>IRL 2v2:</b> ${g.sa > g.sb ? "<b>" + A + "</b>" : A} ${g.sa}–${g.sb} ${g.sb > g.sa ? "<b>" + B + "</b>" : B}${g.notes ? ` <span class="muted xs">· ${esc(g.notes)}</span>` : ""}</span><span class="muted xs">${when(ts)}</span></summary>${boxScore(g, false)}${gameSummary(g)}</details>`;
+      const mvp = gameMVP(g);
+      return `<details class="act"><summary>${ic("ball")}<span><b>IRL 2v2:</b> ${g.sa > g.sb ? "<b>" + A + "</b>" : A} ${g.sa}–${g.sb} ${g.sb > g.sa ? "<b>" + B + "</b>" : B}<span class="topline">Top: <b>${esc(pname(mvp))}</b> ${fmt(gamePts(g, mvp))} FP${statLine(gameLine(g, mvp)) ? " · " + statLine(gameLine(g, mvp)) : ""}${g.notes ? ` · ${esc(g.notes)}` : ""}</span></span><span class="muted xs">${when(ts)}</span></summary>${boxScore(g, false)}${gameSummary(g)}</details>`;
     }
     const m = x.mid && L.matches.find(z => z.id === x.mid);
     const icon = x.kind === "set" ? "gear" : x.kind === "fix" ? "wrench" : x.tid ? "trophy" : m ? "matchup" : "flag";
     if (m) return `<details class="act"><summary>${ic(icon)}<span>${esc(x.t)}</span><span class="muted xs">${when(ts)}</span></summary>${matchBreakdown(m)}</details>`;
     return `<div class="act">${ic(icon)}<span>${esc(x.t)}</span><span class="muted xs">${when(ts)}</span></div>`;
   }).join("");
+}
+// Season leaders: top fantasy scorers across the universal player pool
+function leadersCard() {
+  const rows = U.players.map(p => { const s = pStats(p.id); return { p: p, gp: s._gp || 0, fp: raw(L, s), s: s }; }).filter(x => x.gp).sort((a, b) => b.fp - a.fp).slice(0, 5);
+  if (!rows.length) return "";
+  const ks = keyStats().filter(f => f.key !== "gameWins").slice(0, 3);
+  return `<h2>Season leaders</h2><div class="card tight"><div class="scroll"><table class="dt"><tr><th>#</th><th>Player</th><th>Team</th><th class="n">GP</th><th class="n" title="Fantasy points">FP</th><th class="n" title="Points per game">Avg</th>${ks.map(f => `<th class="n" title="${esc(f.label)}">${esc(abbr(f))}</th>`).join("")}</tr>
+ ${rows.map((x, i) => { const o = ownerOf(x.p.id); return `<tr class="clk${i ? "" : " first"}" data-pl="${x.p.id}"><td class="muted">${i + 1}</td><td><b>${esc(x.p.name)}</b> ${tagHtml(x.p.playstyle)}</td><td class="xs">${o ? esc(o.name) : `<span class="muted">Free agent</span>`}</td><td class="n">${x.gp}</td><td class="n pts">${fmt(x.fp)}</td><td class="n">${fmt(x.fp / x.gp)}</td>${ks.map(f => `<td class="n">${x.s[f.key] || 0}</td>`).join("")}</tr>`; }).join("")}</table></div></div>`;
 }
 const liveGameCard = () => {
   const g = U.live;
@@ -862,9 +925,10 @@ home() {
  ${liveGameCard()}
  ${mine ? (live.length ? live.map(matchCard).join("") : `<div class="card"><div class="bar mid">${av(me)}<strong>${esc(mine.name)}</strong><span class="muted">No live matchup.</span><button class="btn sm" data-tab="challenges">Find a challenge</button><button class="btn sm" data-tab="myteam">Open My Team</button></div></div>`)
    : `<div class="card"><div class="bar mid"><strong>You are not signed in to a team.</strong><button class="btn" data-tab="myteam">Create or claim your team</button></div></div>`}
- <h2>Standings · ${esc(sn)}</h2><div class="card tight scroll">${rows.length ? `<table class="dt"><tr><th></th><th>Team</th><th class="n">Season</th><th class="n">Pt diff</th><th class="n">All-time</th><th>Titles</th></tr>
+ <h2>Standings · ${esc(sn)}</h2><div class="card tight scroll">${rows.length ? `<table class="dt"><tr><th></th><th>Team</th><th class="n">Season</th><th class="n" title="Points for">PF</th><th class="n" title="Points against">PA</th><th class="n" title="Current streak">Strk</th><th class="n">All-time</th><th>Titles</th></tr>
  ${rows.map((r, i) => `<tr class="${i ? "" : "first"}"><td class="rank">${i + 1}</td><td><div class="bar mid" style="gap:8px;flex-wrap:nowrap">${av(r.t.id)}<div><strong>${esc(r.t.name)}</strong>${r.t.id === me ? ` <span class="pill">You</span>` : ""}<div class="muted xs">${esc(r.t.owner)}</div></div></div></td>
- <td class="n pts">${r.s.w}-${r.s.l}-${r.s.d}</td><td class="n">${fmt(r.s.pf - r.s.pa)}</td><td class="n">${r.a.w}-${r.a.l}-${r.a.d}</td><td>${r.T.map(t => `<span class="trophy">${ic("trophy")} ${esc(t.name)}</span>`).join("") || "–"}</td></tr>`).join("")}</table>` : `<div class="empty">No teams yet. Create yours in My Team.</div>`}</div>
+ <td class="n pts">${r.s.w}-${r.s.l}-${r.s.d}</td><td class="n">${fmt(r.s.pf)}</td><td class="n">${fmt(r.s.pa)}</td><td class="n">${streak(r.t.id) || "–"}</td><td class="n">${r.a.w}-${r.a.l}-${r.a.d}</td><td>${r.T.map(t => `<span class="trophy">${ic("trophy")} ${esc(t.name)}</span>`).join("") || "–"}</td></tr>`).join("")}</table>` : `<div class="empty">No teams yet. Create yours in My Team.</div>`}</div>
+ ${leadersCard()}
  <h2>Activity</h2><div class="card feed">${activityFeed(15)}</div>
  <details class="sec" data-sec="rules"${devOpen.has("rules") ? " open" : ""}><summary>How scoring works</summary><div class="in">
  <p>Only your ${L.positions.length} starters score. Bench players score 0. Stats come from real 2v2 games and count toward any matchup that is live when the game is saved.</p>
@@ -877,21 +941,25 @@ myteam() {
   const t = team(me);
   if (!t) return authCard();
   const S = L.positions.length, r = rec(t.id), r2 = rec(t.id, L.seasonId), T = titles(t.id), live = myMatches().filter(m => m.status === "active");
-  const locked = lockedFor(t.id), ks = keyStats().filter(f => f.key !== "gameWins").slice(0, 4);
+  const locked = lockedFor(t.id), from = myScope === "all" ? 0 : seasonStart();
+  const tr = L.stats.filter(f => f.track !== false && f.key !== "gameWins"), ks = keyStats().filter(f => f.key !== "gameWins").slice(0, 4);
+  const best = bestLineup(t), canOpt = best && best.gain > 0.05;
   const row = (pid, i) => {
     const lk = pid && locked.has(pid);
     const swap = pid ? `<select data-change="swap" data-i="${i}" aria-label="Move ${esc(pname(pid))}" ${lk ? "disabled title=\"Locked: already played in a live matchup\"" : ""}><option value="">${lk ? "Locked" : "Move…"}</option>${t.slots.map((s, j) => j === i ? "" : `<option value="${j}" ${s && locked.has(s) ? "disabled" : ""}>${esc(slotName(j))}${j >= S ? " " + (j - S + 1) : ""}: ${s ? esc(pname(s)) : "empty"}${s && locked.has(s) ? " (locked)" : ""}</option>`).join("")}</select>
       <button class="btn del" data-click="drop" data-t="${t.id}" data-i="${i}" aria-label="Drop player">×</button>` : (t.slots.some((s, j) => s && j !== i && !locked.has(s)) ? `<select data-change="swap" data-i="${i}" aria-label="Fill slot"><option value="">Fill…</option>${t.slots.map((s, j) => j === i || !s || locked.has(s) ? "" : `<option value="${j}">${esc(pname(s))}</option>`).join("")}</select>` : "");
-    const right = !pid ? "" : i < S ? fmt(slotWin(L, pid, i, seasonStart(), Infinity).pts) : `<span style="opacity:.45">${fmt(raw(L, pStats(pid)))}</span>`;
+    const proj = pid ? projSlot(pid, i) : 0;
+    const right = !pid ? "" : `<span title="Average fantasy points per game in this slot">${fmt(proj)}<small class="muted xs" style="display:block;font-family:var(--body)">avg</small></span>`;
     return pRow(pid, slotName(i), right, swap, lk);
   };
   const roster = t.slots.filter(Boolean);
   const games = U.irlGames.filter(g => roster.some(p => gameHas(g, p))).sort((a, b) => b.ts - a.ts).slice(0, 8);
   const hist = L.matches.filter(m => (m.home === t.id || m.away === t.id) && m.status === "final").sort((a, b) => b.endsAt - a.endsAt).slice(0, 12);
-  return `<div class="card"><div class="hero">${av(t.id, true)}<div><h2 style="color:var(--ink)">${esc(t.name)}</h2><div class="muted">${esc(t.owner)} · Season ${r2.w}-${r2.l}-${r2.d} · All-time ${r.w}-${r.l}-${r.d}</div>
+  const projTotal = t.slots.slice(0, S).reduce((s, p, i) => s + (p ? projSlot(p, i) : 0), 0), st = streak(t.id);
+  return `<div class="card"><div class="hero">${av(t.id, true)}<div style="flex:1"><h2 style="color:var(--ink)">${esc(t.name)}</h2><div class="muted">${esc(t.owner)} · Season ${r2.w}-${r2.l}-${r2.d} · All-time ${r.w}-${r.l}-${r.d}${st ? " · Streak " + st : ""} · PF ${fmt(r.pf)} · PA ${fmt(r.pa)}</div>
  <div>${T.map(x => `<span class="trophy">${ic("trophy")} ${esc(x.name)}</span>`).join("")}</div></div></div></div>
  <div class="cols"><div>
-  <div class="card tight"><div class="sechead"><span>Starters</span><span>Season pts</span></div>${t.slots.slice(0, S).map((p, i) => row(p, i)).join("")}</div>
+  <div class="card tight"><div class="sechead"><span>Starters · ${fmt(projTotal)} avg per game</span>${canOpt ? `<button class="btn sm" data-click="optimize" title="Put your best unlocked players in the starting slots">Optimize lineup (+${fmt(best.gain)})</button>` : `<span>Avg pts</span>`}</div>${t.slots.slice(0, S).map((p, i) => row(p, i)).join("")}</div>
   <div class="card tight"><div class="sechead"><span>Bench</span><span>Not scored</span></div>${t.slots.slice(S).map((p, i) => row(p, S + i)).join("") || `<div class="empty">No bench slots.</div>`}</div>
   ${locked.size ? `<p class="muted">${ic("lock", "lk")} Locked players already played in a live matchup and stay in their slot until it ends.</p>` : ""}
  </div><div>
@@ -900,10 +968,11 @@ myteam() {
   <div class="card"><h3>Account</h3><form data-submit="changePin"><label>New 4-digit PIN<input name="pin" type="password" inputmode="numeric" maxlength="4" pattern="\\d{4}" required style="width:90px" autocomplete="off"></label><button class="btn sm">Change PIN</button></form>
   <div class="bar" style="margin-top:8px"><button class="btn dk sm" data-click="signOut">Sign out of ${esc(t.name)}</button></div></div>
  </div></div>
- <h2>Season stats</h2><div class="card tight scroll"><table class="dt"><tr><th>Player</th><th class="n" title="Games played">GP</th><th class="n" title="Fantasy points this season (no position bonus)">FP</th><th class="n" title="Fantasy points per game">Avg</th>${ks.map(f => `<th class="n" title="${esc(f.label)}">${esc(abbr(f))}</th>`).join("")}${L.ratios.map(x => `<th class="n">${esc(x.label)}</th>`).join("")}<th title="Fantasy points in the last 3 games">Last 3</th></tr>
- ${t.slots.map((pid, i) => { if (!pid) return ""; const st = pStats(pid), gp = st._gp || 0, fp = raw(L, st); return `<tr><td><button class="plink" data-pl="${pid}"><span><b>${esc(pname(pid))}</b><small>${esc(slotName(i))}</small></span></button></td><td class="n">${gp}</td><td class="n pts">${fmt(fp)}</td><td class="n">${gp ? fmt(fp / gp) : "–"}</td>${ks.map(f => `<td class="n">${st[f.key] || 0}</td>`).join("")}${L.ratios.map(x => `<td class="n">${pct(st, x)}</td>`).join("")}<td>${recentGames(pid, 3).map(g => `<span class="chip2" title="${when(g.ts)}">${fmt(gamePts(g, pid))}</span>`).join("") || `<span class="muted xs">no games</span>`}</td></tr>`; }).join("")}</table></div>
- <h2>Recent performances</h2><div class="card tight">${games.length ? `<div class="scroll"><table class="dt"><tr><th>Game</th><th>Your player</th><th>Line</th><th class="n">FP</th></tr>
- ${games.map(g => roster.filter(p => gameHas(g, p)).map(p => `<tr><td><span class="muted xs">${when(g.ts)}</span><div class="xs">${g.sa}–${g.sb} ${gameWon(g, p) ? "W" : "L"}</div></td><td><b>${esc(pname(p))}</b></td><td class="xs">${statLine(gameLine(g, p)) || "–"}</td><td class="n pts">${fmt(gamePts(g, p))}</td></tr>`).join("")).join("")}</table></div>` : `<div class="empty">None of your players have played a saved game yet.</div>`}</div>
+ <div class="bar mid" style="justify-content:space-between;margin-top:20px"><h2 style="margin:0">Player stats</h2><label class="onbg">Showing<select data-change="myScope">${opts([["season", "This season"], ["all", "All time"]], myScope)}</select></label></div>
+ <div class="card tight" style="margin-top:10px"><div class="scroll"><table class="dt"><tr><th>Player</th><th class="n" title="Games played">GP</th><th class="n" title="Fantasy points (no position bonus)">FP</th><th class="n" title="Fantasy points per game">Avg</th>${ks.map(f => `<th class="n" title="${esc(f.label)}">${esc(abbr(f))}</th>`).join("")}${L.ratios.map(x => `<th class="n">${esc(x.label)}</th>`).join("")}<th title="Fantasy points in the last 3 games, newest first">Last 3</th></tr>
+ ${t.slots.map((pid, i) => { if (!pid) return ""; const s = evSum(L, pid, from, Infinity), gp = s._gp || 0, fp = raw(L, s); return `<tr><td><button class="plink" data-pl="${pid}"><span><b>${esc(pname(pid))}</b><small>${esc(slotName(i))}</small></span></button></td><td class="n">${gp}</td><td class="n pts">${fmt(fp)}</td><td class="n">${gp ? fmt(fp / gp) : "–"}</td>${ks.map(f => `<td class="n">${s[f.key] || 0}</td>`).join("")}${L.ratios.map(x => `<td class="n">${pct(s, x)}</td>`).join("")}<td>${recentGames(pid, 3).map(g => `<span class="chip2" title="${when(g.ts)}">${fmt(gamePts(g, pid))}</span>`).join("") || `<span class="muted xs">no games</span>`}</td></tr>`; }).join("")}</table></div></div>
+ <h2>Recent games</h2><div class="card tight">${games.length ? `<div class="scroll"><table class="dt"><tr><th>Date</th><th>Player</th><th>Result</th><th class="n" title="Fantasy points (no position bonus)">FP</th>${tr.map(f => `<th class="n" title="${esc(f.label)}">${esc(abbr(f))}</th>`).join("")}</tr>
+ ${games.map(g => roster.filter(p => gameHas(g, p)).map(p => { const s = gameLine(g, p); return `<tr><td class="xs">${when(g.ts)}</td><td><b>${esc(pname(p))}</b>${gameMVP(g) === p ? ` <span class="tag" title="Top scorer in this game">Top</span>` : ""}</td><td>${gameWon(g, p) ? `<span class="res res-W sm">W</span>` : `<span class="res res-L sm">L</span>`} ${g.sa}–${g.sb}</td><td class="n pts">${fmt(gamePts(g, p))}</td>${tr.map(f => `<td class="n">${s[f.key] || 0}</td>`).join("")}</tr>`; }).join("")).join("")}</table></div>` : `<div class="empty">None of your players have played a saved game yet.</div>`}</div>
  <h2>Matchup history</h2><div class="card feed">${hist.length ? hist.map(m => { const h = m.home === t.id, f = h ? m.hs : m.as, a = h ? m.as : m.hs, res = f > a ? "W" : f < a ? "L" : "T";
    return `<details class="act"><summary><span class="res res-${res}">${res}</span><span><b>${fmt(f)}–${fmt(a)}</b> vs ${esc(nm(L, h ? m.away : m.home))}${m.type === "tourney" ? ` <span class="pill">Tournament</span>` : ""}</span><span class="muted xs">${when(m.startsAt)} – ${when(m.endsAt)}</span></summary>${matchBreakdown(m)}</details>`; }).join("") : `<div class="empty">No finished matchups yet.</div>`}</div>`;
 },
@@ -982,7 +1051,7 @@ market() {
   const free = U.players.filter(p => !taken().has(p.id)), full = !mine.slots.includes(""), pri = L.waiverOrder.map(id => team(id)).filter(Boolean);
   const myc = L.claims.filter(c => c.team === me && c.status === "pending"), trs = L.trades;
   const inc = trs.filter(t => t.status === "pending" && canAct(t.to)), out = trs.filter(t => t.status === "pending" && canAct(t.from) && !canAct(t.to));
-  const other = tradeTo && team(tradeTo), box = (t, n) => t.slots.filter(Boolean).map(p => `<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="${n}" value="${p}">${esc(pname(p))}</label>`).join("");
+  const other = tradeTo && team(tradeTo), box = (t, n) => t.slots.filter(Boolean).map(p => `<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="${n}" value="${p}">${esc(pname(p))} <span class="muted xs">${fmt(projSlot(p, 99))} avg</span></label>`).join("");
   return `<h2>Waivers</h2><div class="card"><p class="muted">Claims run in priority order when the commissioner processes waivers. A team that wins a claim drops to last priority.</p>
  <div>${pri.map((t, i) => `<span class="pill">${i + 1}. ${esc(t.name)}</span> `).join("")}</div>
  ${unlocked ? `<div class="bar" style="margin:8px 0"><button class="btn dk" data-click="runWaivers">Run waivers now</button></div>` : ""}
@@ -1067,7 +1136,7 @@ irl() {
  <h2>Duo standings</h2><div class="card tight">${duos.length ? `<div class="scroll"><table class="dt"><tr><th>#</th><th>Duo</th><th class="n">GP</th><th class="n">W-L</th><th class="n">Win%</th><th class="n">+/-</th></tr>
  ${duos.map((d, i) => `<tr class="${i ? "" : "first"}"><td class="muted">${i + 1}</td><td><b>${esc(pname(d.ids[0]))}</b> &amp; <b>${esc(pname(d.ids[1]))}</b></td><td class="n">${d.gp}</td><td class="n pts">${d.w}-${d.l}</td><td class="n">${Math.round(100 * d.w / Math.max(1, d.gp))}%</td><td class="n">${d.pf - d.pa >= 0 ? "+" : ""}${d.pf - d.pa}</td></tr>`).join("")}</table></div>` : `<div class="empty">No 2v2 games saved yet.</div>`}</div>
  <h2>Game log</h2><div class="card feed">${games.length ? games.map(g => { const A = g.a.map(pname).map(esc).join(" &amp; "), B = g.b.map(pname).map(esc).join(" &amp; ");
-   return `<details class="act"${openGame === g.id ? " open" : ""} data-game="${g.id}"><summary>${ic("ball")}<span>${g.sa > g.sb ? "<b>" + A + "</b>" : A} <b class="score">${g.sa}–${g.sb}</b> ${g.sb > g.sa ? "<b>" + B + "</b>" : B}${(g.corr || []).length ? ` <span class="pill">Corrected</span>` : ""}</span><span class="muted xs">${when(g.ts)}${g.notes ? " · " + esc(g.notes) : ""}</span></summary>
+   return `<details class="act"${openGame === g.id ? " open" : ""} data-game="${g.id}"><summary>${ic("ball")}<span>${g.sa > g.sb ? "<b>" + A + "</b>" : A} <b class="score">${g.sa}–${g.sb}</b> ${g.sb > g.sa ? "<b>" + B + "</b>" : B}${(g.corr || []).length ? ` <span class="pill">Corrected</span>` : ""}<span class="topline">Top: <b>${esc(pname(gameMVP(g)))}</b> ${fmt(gamePts(g, gameMVP(g)))} FP</span></span><span class="muted xs">${when(g.ts)}${g.notes ? " · " + esc(g.notes) : ""}</span></summary>
    ${boxScore(g, unlocked)}${gameSummary(g)}
    ${unlocked ? `<div class="bar mid" style="margin-top:8px"><label>Side A score<input class="cin" type="number" min="0" value="${g.sa}" data-corr="${g.id}" data-key="sa"></label><label>Side B score<input class="cin" type="number" min="0" value="${g.sb}" data-corr="${g.id}" data-key="sb"></label><button class="btn del" data-click="delIrlGame" data-id="${g.id}">Delete game</button></div>
    ${!g.stats ? `<p class="muted xs">This game was saved before v1.8, so only its score can be corrected here.</p>` : ""}` : ""}
@@ -1162,7 +1231,7 @@ function playerDetail(pid) {
  <p style="margin:10px 0">${p.bio ? esc(p.bio) : `<span class="muted">No bio yet.</span>`}</p>
  <div class="scroll"><table class="dt"><tr><th></th><th class="n">GP</th><th class="n">W-L</th><th class="n">FP</th>${tr.map(f => `<th class="n" title="${esc(f.label)}">${esc(abbr(f))}</th>`).join("")}${L.ratios.map(x => `<th class="n">${esc(x.label)}</th>`).join("")}</tr>
  ${line(esc((L.seasons.find(s => s.id === L.seasonId) || L.seasons[0]).name), st, r)}${line("All time", all, ra)}</table></div>
- <h3 style="margin-top:12px">Recent games</h3>${recent.length ? `<div class="scroll"><table class="dt"><tr><th>Date</th><th>Result</th><th>Partner</th><th>Line</th><th class="n">FP</th></tr>${recent.map(g => { const mate = (g.a.includes(pid) ? g.a : g.b).find(x => x !== pid); return `<tr><td class="xs">${when(g.ts)}</td><td>${gameWon(g, pid) ? "W" : "L"} ${g.sa}–${g.sb}</td><td>${esc(pname(mate))}</td><td class="xs">${statLine(gameLine(g, pid)) || "–"}</td><td class="n pts">${fmt(gamePts(g, pid))}</td></tr>`; }).join("")}</table></div>` : `<p class="muted">No saved games yet.</p>`}
+ <h3 style="margin-top:12px">Recent games</h3>${recent.length ? `<div class="scroll"><table class="dt"><tr><th>Date</th><th>Result</th><th>Partner</th><th class="n" title="Fantasy points">FP</th>${tr.map(f => `<th class="n" title="${esc(f.label)}">${esc(abbr(f))}</th>`).join("")}</tr>${recent.map(g => { const mate = (g.a.includes(pid) ? g.a : g.b).find(x => x !== pid), s = gameLine(g, pid); return `<tr><td class="xs">${when(g.ts)}</td><td>${gameWon(g, pid) ? "W" : "L"} ${g.sa}–${g.sb}${gameMVP(g) === pid ? ` <span class="tag">Top</span>` : ""}</td><td>${esc(pname(mate))}</td><td class="n pts">${fmt(gamePts(g, pid))}</td>${tr.map(f => `<td class="n">${s[f.key] || 0}</td>`).join("")}</tr>`; }).join("")}</table></div>` : `<p class="muted">No saved games yet.</p>`}
  ${unlocked ? `<div class="bar" style="margin-top:10px"><label>Name${field(`players.${idx}.name`, p.name)}</label><label>Grade${field(`players.${idx}.grade`, p.grade, "s", 'style="width:60px"')}</label><label>Number${field(`players.${idx}.number`, p.number || "", "s", 'style="width:60px"')}</label>
  <label>Playstyle${field(`players.${idx}.playstyle`, p.playstyle || "", "s", 'list="styles"')}</label></div>
  <label style="margin-top:8px">Bio<textarea style="height:80px;font-family:var(--body);font-size:.88rem" data-path="players.${idx}.bio" placeholder="Short scouting report…">${esc(p.bio || "")}</textarea></label>
@@ -1264,6 +1333,21 @@ const clicks = {
   closeSide() { sideOpen = false; render(); },
   signOut() { signOut(); toast("Signed out"); render(); },
   closePlayer() { viewPid = ""; render(); },
+  optimize() {
+    const t = team(me);
+    if (!t || !canAct(t.id)) return;
+    const b = bestLineup(t);
+    if (!b || b.gain <= 0.05) { toast("Your lineup is already optimal"); return; }
+    const before = JSON.stringify(t.slots), ns = b.slots, tid = t.id;
+    mut(l => {
+      const x = l.teams.find(y => y.id === tid);
+      if (!x || JSON.stringify(x.slots) !== before) return;
+      const lk = lockedFor(tid, l);
+      if (x.slots.some((p, i) => p && lk.has(p) && ns[i] !== p)) return;
+      x.slots = ns.slice();
+    });
+    toast("Lineup optimized: +" + fmt(b.gain) + " avg points per game");
+  },
   openMatch(el) { matchSel = el.dataset.id; tab = "matchup"; localStorage.setItem("fsb-tab", tab); render(); window.scrollTo(0, 0); },
   accept(el) {
     const id = el.dataset.id;
@@ -1471,6 +1555,7 @@ const changes = {
   dSlot(el) { dSlot = +el.value; render(); },
   irlScope(el) { irlScope = el.value; render(); },
   irlCols(el) { irlCols = el.value; render(); },
+  myScope(el) { myScope = el.value; render(); },
   draftView(el) { draftView = el.value; render(); },
   admin(el) { admin = el.checked && unlocked; localStorage.setItem("fsb-admin", admin ? "1" : "0"); render(); },
   swap(el) {
@@ -1555,7 +1640,7 @@ function render() {
   if (!unlocked && EDIT_NAV.some(([k]) => k === tab)) tab = "home";
   if (!views[tab]) tab = "home";
   document.title = L.name;
-  const liveDot = { matchup: team(me) && myMatches().some(m => m.status === "active"), stats: !!U.live };
+  const liveDot = { matchup: team(me) && myMatches().some(m => m.status === "active"), stats: !!U.live, challenges: !!me && L.matches.some(m => m.status === "pending" && m.away === me), market: !!me && L.trades.some(x => x.status === "pending" && x.to === me) };
   const item = ([k, icn, lb]) => `<button class="ni" data-tab="${k}" ${k === tab ? 'aria-current="page"' : ""}><span class="ic">${ic(icn)}</span>${lb}${liveDot[k] ? `<span class="dot" title="Live"></span>` : ""}</button>`;
   const t = team(me);
   $("side").innerHTML = `<div class="brand">${logo(40)}<div><h1>${esc(L.name)}</h1><div class="sub">${esc(L.tagline || "")}</div></div></div>
@@ -1631,15 +1716,16 @@ window.app = { get L() { return L; }, get U() { return U; }, get db() { return d
 setInterval(() => {
   if (!L) return;
   if (L.matches.some(m => m.status === "active" && Date.now() >= m.endsAt)) mut(() => {});
-  else if (!editing()) render();
+  else liveRender();
 }, 30000);
+document.addEventListener("focusout", () => { if (stale) setTimeout(() => { if (stale && !editing()) { stale = false; render(); } }, 60); });
 
 fetch(location.href.split("#")[0]).then(r => r.ok ? r.text() : "").then(t => { if (t) window.__src = t; }).catch(() => {});
 (async function boot() {
   render();
   await initDb();
   await loadPool();
-  if (db) ref(POOL).on("value", s => { const v = s.val(); if (v && !pendingU) { U = normU(JSON.parse(v.json)); if (L && !editing()) render(); } });
+  if (db) ref(POOL).on("value", s => { const v = s.val(); if (v && !pendingU) { U = normU(JSON.parse(v.json)); if (L) liveRender(); } });
   render();
   if (FIXED_LEAGUE.code) return openFixed();
   const start = location.hash.slice(1) || localStorage.getItem("fsb-last");
