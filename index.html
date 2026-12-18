@@ -69,7 +69,7 @@ input,select,textarea{font:inherit;font-size:.88rem;padding:5px 8px;border:2px s
 input[type=number]{width:72px}input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink)}
 input[type=color]{width:48px;height:34px;padding:2px;cursor:pointer}
 textarea{width:100%;height:260px;font:12px/1.4 ui-monospace,monospace}
-.btn{font:600 .82rem var(--body);background:var(--ball);color:var(--ink);border:2px solid var(--ink);border-radius:9px;padding:5px 11px;cursor:pointer;box-shadow:2px 2px 0 var(--ink);transition:transform .08s}
+.btn{font:600 .86rem var(--body);background:var(--ball);color:var(--ink);border:2px solid var(--ink);border-radius:9px;padding:6px 13px;cursor:pointer;box-shadow:2px 2px 0 var(--ink);transition:transform .08s}
 .btn:active{transform:translate(2px,2px);box-shadow:none}
 .btn.sm{padding:1px 8px;font-size:.74rem;box-shadow:1px 1px 0 var(--ink)}
 .btn.dk{background:var(--ink);color:var(--ball)}.btn.go{background:var(--lime)}.btn.no{background:var(--coral);color:#fff}
@@ -226,6 +226,46 @@ details.act>:not(summary){margin:8px 14px 12px}
 .sn{font:.8rem var(--display);width:2ch;text-align:center}
 .chk{flex-direction:row!important;align-items:center;gap:6px!important;font-size:.85rem!important;color:inherit!important;margin-bottom:4px}
 .tbox{min-width:200px}
+/* ---- v2.1 live game sheet ---- */
+/* Side A always on the left, Side B always on the right */
+.lgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.lside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
+.lsidehead{grid-column:1/-1;font:.8rem var(--display);text-transform:uppercase;letter-spacing:.06em;color:#fff;border-radius:8px;padding:3px 10px;width:max-content}
+.lsidehead.sA{background:#2f7de1}.lsidehead.sB{background:var(--coral)}
+@media (max-width:1250px){.lside{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.lgrid{grid-template-columns:minmax(0,1fr)}}
+.lcard{background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:10px;box-shadow:var(--shadow)}
+.lcard.sideA{border-top:8px solid #2f7de1}.lcard.sideB{border-top:8px solid var(--coral)}
+.lhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px}
+.lhead b{font:1rem var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow{display:grid;grid-template-columns:60px minmax(0,1fr) minmax(0,1fr) 44px;gap:7px;align-items:center;margin-bottom:7px}
+.lrow .one{grid-column:2/4}
+.lname{font-size:.74rem;font-weight:600;line-height:1.1;color:var(--muted)}
+/* Live buttons use the same look as the rest of the app: black border + hard shadow */
+.lb{height:46px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);font:1rem var(--display);cursor:pointer;box-shadow:3px 3px 0 var(--ink);transition:transform .06s,box-shadow .06s,background .1s;user-select:none;-webkit-tap-highlight-color:transparent}
+.lb:hover{background:#fbfbf7}
+.lb:active{transform:translate(3px,3px);box-shadow:none}
+.lb{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 4px;min-width:0;overflow:hidden;white-space:nowrap}
+.lb span{font-size:.9rem}
+.lb .bdg{flex:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.25))}
+.lb.ok{color:#2f8a12}.lb.miss{color:#c2391b}
+.lb.one{background:var(--ball);font-size:.84rem}.lb.one:hover{background:#ffe034}
+body.dark .lb{background:#2a2a2a;color:#eee;border-color:#000;box-shadow:3px 3px 0 #000}
+body.dark .lb:hover{background:#323232}
+body.dark .lb.ok{color:#4cd96f}body.dark .lb.miss{color:#ff6b5e}
+body.dark .lb.one{background:var(--ball);color:var(--ink)}body.dark .lb.one:hover{background:#ffe034}
+.lcount{justify-self:end;min-width:40px;text-align:center;background:var(--ink);color:var(--ball);border-radius:7px;padding:3px 5px;font:.8rem var(--display)}
+.lhist{display:flex;flex-wrap:nowrap;overflow:hidden;gap:6px;margin-top:6px;font-size:.78rem;white-space:nowrap}
+.lhist span{display:inline-flex;align-items:center;gap:2px;background:#e9e9e3;border-radius:8px;padding:2px 2px 2px 8px}
+.lhist .newest{background:#fff2a3}
+.scorein{width:64px;text-align:center;font:1.2rem var(--display)}
+.gl{font:900 1.45rem/1 system-ui,sans-serif}
+.livetop{padding:10px 12px;margin-bottom:10px}.livetop .livesb{margin-top:0;padding:8px 12px}.livetop .bar{margin-top:8px!important}
+.lgrid .lrow{margin-bottom:5px}.lgrid .lb{height:46px}
+.big-btn{font-size:1rem;padding:9px 18px}
+body.dark .lcard{background:#1c1c1c;color:#eee;border-color:#000}
+body.dark .lcard.sideA{border-top-color:#2f7de1}body.dark .lcard.sideB{border-top-color:var(--coral)}
+body.dark .lhist span{background:#262626}body.dark .lhist .newest{background:#3a3311}
 /* ---- dark mode (per device: sidebar or Team settings) ---- */
 body.dark{--muted:#a6a6a0}
 body.dark .card,body.dark details.sec,body.dark .modal-box{background:#1c1c1c;color:#ececE7;border-color:#000}
@@ -288,7 +328,7 @@ const CFG = { DB_URL: "https://fantasyspikeballsshs-default-rtdb.firebaseio.com"
 /* SINGLE-LEAGUE MODE: set code to e.g. "HSSPIKE" and everyone lands in that one league. "" = multi-league. */
 const FIXED_LEAGUE = { code: "", name: "My School League" };
 const SITE_TITLE = "Fantasy Spikeball";
-const APP_VERSION = "v2.0";
+const APP_VERSION = "v2.1.3";
 const POOL = "_POOL"; // reserved database key for the universal player pool
 const DEFAULT_THEME = { bg: "#262626", net: "#3b3b3b", ink: "#111111", paper: "#f3f3ef", ball: "#ffd600", gray: "#8d8d8d" };
 /* SHA-256 of the admin password. To change it run  app.sha256("new password")  in the console and paste the result. */
@@ -296,6 +336,17 @@ const ADMIN_HASH = "189100228f417c032765345845babbaadc0d17b70301747a037c6b159d74
 const DUR = { "1d": ["1 day", 864e5], "3d": ["3 days", 2592e5], "1w": ["1 week", 6048e5], "2w": ["2 weeks", 12096e5] };
 const PLAYSTYLES = ["Spiker", "Maestro", "Hybrid", "Setter", "Defender", "Server"];
 // Badge color + icon (name from ICON in the UI section) for each playstyle. Unknown playstyles get an automatic color.
+// Live game buttons. ok/miss = two buttons (✓ and ✗) where both count the attempt; one = a single +1 button.
+// okPoint / missPoint / point: who gets the rally point when auto-scoring is on ("us" = this player's side, "them" = the other side).
+// A button only shows when its stats exist in Scoring. Any other tracked stat gets its own +1 button automatically.
+const LIVE_ACTIONS = [
+  { label: "Kill", ok: ["kills", "killAtt"], miss: ["killAtt"], okPoint: "us" },
+  { label: "Save", ok: ["saves", "saveAtt"], miss: ["saveAtt"] },
+  { label: "Def. touch", one: ["touches"] },
+  { label: "Serve", ok: ["serveIn", "serveAtt"], miss: ["serveAtt"], okLabel: "In", missLabel: "Out", missPoint: "them" },
+  { label: "Good set", one: ["sets"] },
+  { label: "Fault", one: ["faults"], point: "them" }
+];
 const PS_META = { Spiker: { c: "#e5392d", i: "bolt" }, Maestro: { c: "#2f7de1", i: "wand" }, Hybrid: { c: "#9b51e0", i: "hybrid" }, Setter: { c: "#1f9d55", i: "setter" }, Defender: { c: "#0e8f86", i: "shield" }, Server: { c: "#e0870b", i: "serve" } };
 
 // Scoring defaults for NEW leagues. Every league edits its own copy in Dev tools.
@@ -306,6 +357,7 @@ function core() {
       { key: "saves", label: "Saves", abbr: "SV", pts: 2, track: true }, { key: "saveAtt", label: "Save attempts", abbr: "SVA", pts: 0, track: true },
       { key: "sets", label: "Good sets", abbr: "GS", pts: 1, track: true }, { key: "faults", label: "Faults", abbr: "F", pts: -1, track: true },
       { key: "serveIn", label: "Serves in", abbr: "SI", pts: 0, track: true }, { key: "serveAtt", label: "Serve attempts", abbr: "SA", pts: 0, track: true },
+      { key: "touches", label: "Defensive touches", abbr: "DT", pts: 0.1, track: true },
       { key: "gameWins", label: "Game wins", abbr: "GW", pts: 2, track: false }
     ],
     ratios: [
@@ -321,6 +373,14 @@ function core() {
   };
 }
 const RELEASE = [
+  { id: "cl213", version: "v2.1.3", date: "Dec 18, 2026", title: "New Check / X Buttons, Sides Stay Left & Right",
+    notes: "• Live game buttons use round green check and red X badges.\n• Side A always stays on the left and Side B on the right, even in a smaller window." },
+  { id: "cl212", version: "v2.1.2", date: "Dec 18, 2026", title: "Polished Live Buttons, Touches 0.1 pts",
+    notes: "• Live game buttons now match the rest of the app: black borders, hard shadows, yellow +1 buttons, and counts in black chips.\n• Defensive touches are worth 0.1 fantasy points (editable in Dev tools > Scoring)." },
+  { id: "cl211", version: "v2.1.1", date: "Dec 18, 2026", title: "Themed Stat Buttons, Simpler Defensive Touches",
+    notes: "• Live game buttons now match the app theme (light or dark) with green and red outlines.\n• Defensive touch is a single +1 button. A failed touch already shows up as the other player's kill or a missed save, so there's no touch attempts or Touch %." },
+  { id: "cl21", version: "v2.1", date: "Dec 18, 2026", title: "Easier Live Stat Tracking",
+    notes: "• All four players and every button on one screen, with bigger buttons.\n• Kill, Save, Defensive touch and Serve each have a ✓ and ✗ button; both count as an attempt, so stats show as made/attempts (K 3/4).\n• New stat: Defensive touches (✗ = a touch that didn't keep the rally alive), with Touch %.\n• Good set and Fault are single +1 buttons.\n• Auto-score: a kill adds a point for that team; a fault or missed serve adds a point for the other team. Can be turned off per game.\n• Undo the last tap, or any of the last six." },
   { id: "cl20", version: "v2.0", date: "Dec 17, 2026", title: "Dark Mode, Pictures, Tournament Sign-ups & Smoother Lineups",
     notes: "• Tap a position chip to move a player, Sleeper-style (no more dropdowns). Drop is a clear labeled button with a confirm.\n• Team settings: rename your team, add a team picture, change PIN, and switch dark mode.\n• Admins can add player profile pictures (shared by every league).\n• Every playstyle has its own icon and color.\n• Made/attempt stats show together, e.g. K 3/3.\n• Teams tab shows each player's average and the team average, and lets you challenge a team right from its card.\n• Trades can be uneven (2 for 1) when both rosters have room.\n• Waivers run on a schedule the commissioner sets; everyone sees the next run time.\n• Tournaments open for sign-ups first (announced in Activity); the commissioner seeds or auto-places teams, then starts.\n• Tournament wins show as trophies next to team records." },
   { id: "cl91", version: "v1.9.1", date: "Dec 17, 2026", title: "Old Game Stats Fixed, League Switcher, Edit Games",
@@ -485,7 +545,7 @@ function readPhoto(file) {
 let fullHtmlDraft = "", showSrc = false, showJson = false;
 const devOpen = new Set(["status"]);
 /* Anything here needs the admin password. Players can still play (their own team, challenges, trades, waivers). */
-const ADMIN_CLICKS = new Set(["tap", "score", "startGame", "finishGame", "discardGame", "delIrlGame", "delPlayer", "del", "resetScoring", "newSeason", "setSeason", "startDraft", "draftPick", "undoPick", "endDraft", "runWaivers", "delTourney", "delTeam", "wipe", "applyFullHtml", "applyJson", "applyJsonU", "endMatch", "delMatch", "delEvent", "moveWaiver", "publishGlobal", "resetTheme", "resetPin", "clearStats", "clearWaivers", "seedMove", "autoSeed", "seedRecord", "removeEntrant", "startTourney"]);
+const ADMIN_CLICKS = new Set(["tap", "act", "undo", "score", "startGame", "finishGame", "discardGame", "delIrlGame", "delPlayer", "del", "resetScoring", "newSeason", "setSeason", "startDraft", "draftPick", "undoPick", "endDraft", "runWaivers", "delTourney", "delTeam", "wipe", "applyFullHtml", "applyJson", "applyJsonU", "endMatch", "delMatch", "delEvent", "moveWaiver", "publishGlobal", "resetTheme", "resetPin", "clearStats", "clearWaivers", "seedMove", "autoSeed", "seedRecord", "removeEntrant", "startTourney"]);
 const ADMIN_FORMS = ["addPlayer", "addPlayers", "addStat", "addRatio", "addTourney", "addChangelog", "addDur", "waiverSched", "addEntrant"];
 
 async function requireUnlock() {
@@ -549,7 +609,7 @@ async function initDb() {
   }
 }
 const normU = u => { ["players", "events", "irlGames"].forEach(k => { if (!Array.isArray(u[k])) u[k] = []; }); if (u.live === undefined) u.live = null; return u; };
-const ABBR = { kills: "K", killAtt: "KA", saves: "SV", saveAtt: "SVA", sets: "GS", faults: "F", serveIn: "SI", serveAtt: "SA", gameWins: "GW" };
+const ABBR = { touches: "DT", touchAtt: "DTA", kills: "K", killAtt: "KA", saves: "SV", saveAtt: "SVA", sets: "GS", faults: "F", serveIn: "SI", serveAtt: "SA", gameWins: "GW" };
 const samplePlayers = () => Array.from({ length: 12 }, (_, i) => ({ id: "p" + (i + 1), name: "Sample Player " + String.fromCharCode(65 + i), grade: String(9 + i % 4), playstyle: PLAYSTYLES[i % 3], bio: "", number: "" }));
 async function loadPool() {
   try {
@@ -647,6 +707,16 @@ function fix(l) {
   l.stats.forEach(f => { if (!f.abbr && ABBR[f.key]) f.abbr = ABBR[f.key]; });
   if (!Array.isArray(l.draftHistory)) l.draftHistory = [];
   if (!l.waivers) l.waivers = { next: 0, every: 0 };
+  if (!l.v21) { // add Defensive touches to leagues made before v2.1
+    l.v21 = true;
+    if (!l.stats.some(s => s.key === "touches")) { const gi = l.stats.findIndex(s => s.key === "gameWins"); l.stats.splice(gi < 0 ? l.stats.length : gi, 0, { key: "touches", label: "Defensive touches", abbr: "DT", pts: 0.1, track: true }); }
+  }
+  if (!l.v211) { // v2.1.1: defensive touches are a single count (no attempts / Touch %)
+    l.v211 = true;
+    l.ratios = l.ratios.filter(r => !(r.num === "touches" && r.den === "touchAtt"));
+    l.stats = l.stats.filter(s => s.key !== "touchAtt");
+  }
+  if (!l.v212) { l.v212 = true; const t = l.stats.find(s => s.key === "touches"); if (t && t.pts === 0.5) t.pts = 0.1; } // v2.1.2: touches worth 0.1
   RELEASE.forEach(r => { if (!l.clSeen.includes(r.id)) { l.clSeen.push(r.id); if (!l.changelog.some(c => c.id === r.id)) l.changelog.unshift(r); } });
   l.teams.forEach(t => {
     t.pin = t.pin || "";
@@ -886,6 +956,14 @@ const keyStats = () => L.stats.filter(f => f.pts !== 0 && f.track !== false);
 const recentGames = (pid, n) => U.irlGames.filter(g => gameHas(g, pid)).sort((a, b) => b.ts - a.ts).slice(0, n);
 const gamePts = (g, pid) => raw(L, gameLine(g, pid));
 // Top fantasy scorer in a saved 2v2 game
+// Buttons shown on the live game sheet (from LIVE_ACTIONS, plus a +1 button for any other tracked stat)
+function liveActions() {
+  const exists = k => L.stats.some(s => s.key === k), tracked = k => L.stats.some(s => s.key === k && s.track !== false);
+  const list = LIVE_ACTIONS.filter(a => (a.one || a.ok).every(tracked) && (!a.miss || a.miss.every(exists)));
+  const used = new Set(list.flatMap(a => [...(a.one || []), ...(a.ok || []), ...(a.miss || [])]));
+  L.stats.filter(s => s.track !== false && s.key !== "gameWins" && !used.has(s.key) && !L.ratios.some(r => r.den === s.key)).forEach(s => list.push({ label: s.label, one: [s.key] }));
+  return list;
+}
 const gameMVP = g => [...g.a, ...g.b].reduce((b, p) => (gamePts(g, p) > gamePts(g, b) ? p : b), g.a[0]);
 // Average fantasy points per game for a player in slot i (bench = no position bonus). Season first, all-time if no season games.
 function projSlot(pid, i) {
@@ -980,6 +1058,10 @@ const ICON = {
   shield: "M12 3l8 3v6c0 5-3.6 8.2-8 9-4.4-.8-8-4-8-9V6z",
   serve: "M5 19c6-1.5 10.5-6 13-14M14 5h4v4M6 6.5a1.5 1.5 0 1 0 0-.01"
 };
+// Round success / miss badges for the live game buttons (green check, red X)
+const badge = (kind, s) => kind === "ok"
+  ? `<svg class="bdg" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.5" fill="#4caf1f"/><path d="M6.6 12.6l3.6 3.6 7.3-7.6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  : `<svg class="bdg" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.5" fill="#d8401f"/><path d="M8 8l8 8M16 8l-8 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`;
 const ic = (n, cls) => `<svg class="i${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n] || ICON.ball}"/></svg>`;
 const logo = s => `<svg class="logo" width="${s}" height="${s}" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="url(#ballg)" stroke="#000" stroke-width="3"/><path d="M6 27c16 8 36 8 52 0M7 43c16-8 34-8 50 0M30 3.5c-9 13-9 44 0 57M34 3.5c9 13 9 44 0 57" fill="none" stroke="#000" stroke-width="1.8" opacity=".5"/><ellipse cx="22" cy="17" rx="8" ry="4.5" fill="#fff" opacity=".55" transform="rotate(-32 22 17)"/></svg>`;
 const pav = (pid, big) => { const p = pl(pid), ph = P.p[pid]; return okImg(ph) ? `<span class="pav ph${big ? " lg" : ""}" style="background-image:url(${ph})" role="img" aria-label="${esc(p ? p.name : "")}"></span>` : `<span class="pav${big ? " lg" : ""}" style="background:hsl(${hue(pid)} 75% 72%)">${esc(initials(p ? p.name : "?"))}</span>`; };
@@ -1322,7 +1404,7 @@ draft() {
 },
 
 stats() {
-  const g = U.live, tr = L.stats.filter(f => f.track !== false && f.key !== "gameWins");
+  const g = U.live;
   if (!U.players.length) return `<div class="card empty">Add players first (Players page).</div>`;
   if (!g) {
     const pIds = U.players.map(p => p.id);
@@ -1331,20 +1413,29 @@ stats() {
     return `<div class="card"><h3>Start a new IRL game</h3><p class="muted" style="margin-top:0">Pick the two duos. Every stat starts at 0 and only counts for this game. When you save, the game goes into IRL Data and every league's matchups.</p>
  <div class="big"><div class="card flat" style="margin:0;background:#fff"><h3>Side A</h3><div class="bar"><label>Partner 1${sel("a1")}</label><label>Partner 2${sel("a2")}</label></div></div>
  <div class="card flat" style="margin:0;background:#fff"><h3>Side B</h3><div class="bar"><label>Partner 1${sel("b1")}</label><label>Partner 2${sel("b2")}</label></div></div></div>
- <div class="bar" style="margin-top:10px"><button class="btn go" data-click="startGame">Start game</button></div></div>
+ <div class="bar" style="margin-top:10px"><button class="btn go big-btn" data-click="startGame">Start game</button></div></div>
  ${U.irlGames.length ? `<p class="muted">Last saved game: ${when(U.irlGames[U.irlGames.length - 1].ts)}. See IRL Data for all games and stat corrections.</p>` : ""}`;
   }
-  const tap = (pid, f, d, cls, v) => `<button class="btn ${cls} sq" data-click="tap" data-pid="${pid}" data-key="${f.key}" data-d="${d}" ${d < 0 && !v ? "disabled" : ""} aria-label="${d > 0 ? "Plus" : "Minus"} ${esc(f.label)} for ${esc(pname(pid))}">${d > 0 ? "+" : "−"}</button>`;
-  const card = (pid, side) => { const s = (g.stats || {})[pid] || {}; return `<div class="card flat" style="margin:0"><div class="bar mid" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">${esc(pname(pid))}</h3><span class="pill">Side ${side}</span></div>
- ${tr.map(f => `<div class="srow"><span>${esc(f.label)}</span><span class="bar mid" style="gap:4px">${tap(pid, f, -1, "", s[f.key])}<b>${s[f.key] || 0}</b>${tap(pid, f, 1, "go")}</span></div>`).join("")}
- <div class="muted xs" style="margin-top:4px">${L.ratios.map(r => `${esc(r.label)} ${pct(s, r)}`).join(" · ")} · ${fmt(raw(L, s))} FP</div></div>`; };
-  const score = (side, v) => `<span class="bar mid" style="gap:4px"><button class="btn sq" data-click="score" data-side="${side}" data-d="-1" aria-label="Side ${side.toUpperCase()} score minus">−</button><input type="number" min="0" value="${v}" data-live="${side}" style="width:64px;text-align:center;font:1.2rem var(--display)"><button class="btn go sq" data-click="score" data-side="${side}" data-d="1" aria-label="Side ${side.toUpperCase()} score plus">+</button></span>`;
-  return `<div class="card"><div class="bar mid" style="justify-content:space-between"><span class="pill live">LIVE GAME</span><span class="muted xs">Started ${when(g.start)}</span></div>
- <div class="livesb"><div><b>${g.a.map(pname).map(esc).join(" &amp; ")}</b>${score("sa", g.sa)}</div><div class="vsx">vs</div><div><b>${g.b.map(pname).map(esc).join(" &amp; ")}</b>${score("sb", g.sb)}</div></div>
- <div class="bar" style="margin-top:10px"><label style="flex:1;min-width:160px">Game note / court<input value="${esc(g.notes || "")}" placeholder="Court 1 · Game 2" data-live="notes"></label>
- <button class="btn go" data-click="finishGame">Finish &amp; save game</button><button class="btn no" data-click="discardGame">Discard game</button></div></div>
- <div class="big">${g.a.map(p => card(p, "A")).join("")}${g.b.map(p => card(p, "B")).join("")}</div>
- <p class="muted">These numbers are only for this game. They are added to season stats and matchups when you save, then the sheet resets to 0. Fix a saved game later in IRL Data.</p>`;
+  const acts = liveActions(), auto = g.auto !== false, hist = (g.hist || []).slice().reverse();
+  const card = (pid, side) => {
+    const s = (g.stats || {})[pid] || {};
+    const rowFor = (a, ai) => {
+      if (a.one) return `<div class="lrow"><span class="lname">${esc(a.label)}</span><button class="lb one" data-click="act" data-pid="${pid}" data-a="${ai}" data-r="one">+1 ${esc(a.label)}</button><span class="lcount">${s[a.one[0]] || 0}</span></div>`;
+      const made = s[a.ok[0]] || 0, att = s[a.miss[0]] || 0;
+      return `<div class="lrow"><span class="lname">${esc(a.label)}</span><button class="lb ok" data-click="act" data-pid="${pid}" data-a="${ai}" data-r="ok" title="${esc(a.label)} success">${badge("ok", a.okLabel ? 17 : 28)}${a.okLabel ? `<span>${esc(a.okLabel)}</span>` : ""}</button><button class="lb miss" data-click="act" data-pid="${pid}" data-a="${ai}" data-r="miss" title="${esc(a.label)} miss">${badge("miss", a.missLabel ? 17 : 28)}${a.missLabel ? `<span>${esc(a.missLabel)}</span>` : ""}</button><span class="lcount">${made}/${att}</span></div>`;
+    };
+    return `<div class="lcard side${side}"><div class="lhead"><b>${esc(pname(pid))}</b><span class="pill">Side ${side}</span></div>
+ ${acts.map(rowFor).join("")}<div class="muted xs" style="margin-top:4px">${fmt(raw(L, s))} fantasy pts this game</div></div>`;
+  };
+  const score = (side, v) => `<span class="bar mid" style="gap:4px"><button class="btn sq" data-click="score" data-side="${side}" data-d="-1" aria-label="Side ${side === "sa" ? "A" : "B"} score minus">−</button><input type="number" min="0" value="${v}" data-live="${side}" class="scorein"><button class="btn go sq" data-click="score" data-side="${side}" data-d="1" aria-label="Side ${side === "sa" ? "A" : "B"} score plus">+</button></span>`;
+  return `<div class="card livetop"><div class="livesb"><div><b>${g.a.map(pname).map(esc).join(" &amp; ")}</b>${score("sa", g.sa)}</div><div class="vsx">vs</div><div><b>${g.b.map(pname).map(esc).join(" &amp; ")}</b>${score("sb", g.sb)}</div></div>
+ <div class="bar mid" style="margin-top:10px"><label class="chk" title="Kill = point for that team. Fault or missed serve = point for the other team."><input type="checkbox" data-change="autoScore" ${auto ? "checked" : ""}>Auto-score</label>
+ <span class="grow"></span><button class="btn dk" data-click="undo" ${hist.length ? "" : "disabled"}>Undo last tap</button>
+ <input value="${esc(g.notes || "")}" placeholder="Note / court" data-live="notes" style="width:120px">
+ <button class="btn go" data-click="finishGame">Finish &amp; save game</button><button class="btn no" data-click="discardGame">Discard</button></div>
+ ${hist.length ? `<div class="lhist">${hist.slice(0, 5).map((h, i) => `<span class="${i ? "" : "newest"}">${esc(pname(h.pid))}: ${esc(h.label)}${h.pt ? ` <b>(+1 ${h.pt === "sa" ? "A" : "B"})</b>` : ""}<button class="btn del" data-click="undo" data-id="${h.id}" aria-label="Undo this tap">undo</button></span>`).join("")}</div>` : `<div class="muted xs" style="margin-top:6px">Tap a button every time you see it happen. ✓ = success, ✗ = miss; both count as an attempt.</div>`}</div>
+ <div class="lgrid"><div class="lside"><div class="lsidehead sA">Side A</div>${g.a.map(p => card(p, "A")).join("")}</div><div class="lside"><div class="lsidehead sB">Side B</div>${g.b.map(p => card(p, "B")).join("")}</div></div>
+ <p class="muted">Stats only count for this game until you save it, then the sheet resets to 0. Fix a saved game later in IRL Data or Activity.</p>`;
 },
 
 irl() {
@@ -1614,6 +1705,37 @@ const clicks = {
     mut(l => { l.teams.forEach(t => { t.slots = t.slots.map(s => (s === id ? "" : s)); }); });
   },
   // ---- Live IRL game: taps only change the game in progress ----
+  act(el) {
+    const g = U.live, a = liveActions()[+el.dataset.a], r = el.dataset.r, pid = el.dataset.pid;
+    if (!g || !a) return;
+    const keys = r === "one" ? a.one : r === "ok" ? a.ok : a.miss, side = g.a.includes(pid) ? "sa" : "sb", other = side === "sa" ? "sb" : "sa";
+    const rule = r === "one" ? a.point : r === "ok" ? a.okPoint : a.missPoint, pt = g.auto === false || !rule ? "" : rule === "us" ? side : other;
+    const entry = { id: uid("h"), pid: pid, keys: keys.slice(), pt: pt, label: r === "one" ? a.label : a.label + " " + (r === "ok" ? a.okLabel || "✓" : a.missLabel || "✗") }, gid = g.id;
+    mutU(u => {
+      const lv = u.live;
+      if (!lv || lv.id !== gid || (lv.hist || []).some(h => h.id === entry.id)) return;
+      lv.stats = lv.stats || {};
+      const s = lv.stats[pid] = lv.stats[pid] || {};
+      entry.keys.forEach(k => { s[k] = (s[k] || 0) + 1; });
+      if (entry.pt) lv[entry.pt] = (+lv[entry.pt] || 0) + 1;
+      lv.hist = (lv.hist || []).concat(clone(entry)).slice(-60);
+    });
+  },
+  undo(el) {
+    const g = U.live;
+    if (!g || !(g.hist || []).length) return;
+    const id = el.dataset.id || g.hist[g.hist.length - 1].id, gid = g.id;
+    mutU(u => {
+      const lv = u.live;
+      if (!lv || lv.id !== gid) return;
+      const i = (lv.hist || []).findIndex(h => h.id === id);
+      if (i < 0) return;
+      const h = lv.hist[i], s = (lv.stats || {})[h.pid] || {};
+      h.keys.forEach(k => { s[k] = Math.max(0, (s[k] || 0) - 1); });
+      if (h.pt) lv[h.pt] = Math.max(0, (+lv[h.pt] || 0) - 1);
+      lv.hist.splice(i, 1);
+    });
+  },
   tap(el) {
     const k = el.dataset.key, d = +el.dataset.d, pid = el.dataset.pid, gid = U.live && U.live.id;
     if (!gid) return;
@@ -1626,7 +1748,7 @@ const clicks = {
   startGame() {
     const { a1, a2, b1, b2 } = liveSetup, four = [a1, a2, b1, b2];
     if (four.some(x => !x) || new Set(four).size < 4) { showNotice("Pick 4 different players", "Choose 2 partners for Side A and 2 different partners for Side B."); return; }
-    const g = { id: uid("g"), start: Date.now(), a: [a1, a2], b: [b1, b2], sa: 0, sb: 0, notes: "", stats: {} };
+    const g = { id: uid("g"), start: Date.now(), a: [a1, a2], b: [b1, b2], sa: 0, sb: 0, notes: "", stats: {}, auto: true, hist: [] };
     mutU(u => { if (!u.live) u.live = clone(g); });
   },
   async finishGame() {
@@ -1818,6 +1940,7 @@ const changes = {
   irlScope(el) { irlScope = el.value; render(); },
   irlCols(el) { irlCols = el.value; render(); },
   myScope(el) { myScope = el.value; render(); },
+  autoScore(el) { const v = el.checked, gid = U.live && U.live.id; if (!unlocked || !gid) { render(); return; } mutU(u => { if (u.live && u.live.id === gid) u.live.auto = v; }); },
   switchLeague(el) { const v = el.value; if (v === "__new") clicks.leave(); else if (v && v !== code) openLeague(v); },
   draftView(el) { draftView = el.value; render(); },
   admin(el) { admin = el.checked && unlocked; localStorage.setItem("fsb-admin", admin ? "1" : "0"); render(); },
